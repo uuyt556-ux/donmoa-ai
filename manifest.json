@@ -1,0 +1,25 @@
+{
+  "name": "돈모아 AI DonMoa AI — AI 영수증·고정비 절약 가계부",
+  "short_name": "돈모아 AI",
+  "description": "영수증 사진 한 장과 카드 결제 문자로 지출을 정리하고, 숨은 고정비·구독 누수를 찾아 1년 절약액까지 계산하는 AI 가계부. 돈모아 AI.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f7f5",
+  "theme_color": "#0b2b26",
+  "categories": ["finance", "productivity", "lifestyle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "영수증 스캔", "short_name": "스캔", "url": "./#scan", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "고정비 진단", "short_name": "고정비", "url": "./#fixed", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "절약 리포트", "short_name": "리포트", "url": "./#report", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

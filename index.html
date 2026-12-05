@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light only" />
+<meta name="theme-color" content="#0b2b26" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="돈모아 AI" />
+<meta name="description" content="영수증 사진 한 장과 카드 결제 문자로 지출을 정리하고, 숨은 고정비·구독 누수를 찾아 1년 절약액까지 계산하는 AI 가계부. 돈모아 AI DonMoa AI." />
+<title>돈모아 AI DonMoa AI — AI 영수증·고정비 절약 가계부</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="돈모아 AI DonMoa AI — AI 영수증·고정비 절약 가계부" />
+<meta property="og:description" content="영수증 사진 한 장으로 지출 정리, 숨은 고정비 누수 진단, 1년 절약 시뮬레이션까지. 새는 돈 막고, 모이는 재미 키우는 AI 가계부." />
+<meta property="og:image" content="icon-512.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="stylesheet" href="styles.css" />
+<script>
+  window.__appErrors = [];
+  window.addEventListener('error', function (e) { window.__appErrors.push(String((e && e.message) || e)); });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__appErrors.push('promise: ' + String((e && e.reason && e.reason.message) || (e && e.reason) || e));
+  });
+</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<!-- ═══════════════ 브랜드 포스터 (인트로 스플래시) ═══════════════ -->
+<div class="splash" id="splash" role="dialog" aria-label="돈모아 AI 시작 화면">
+  <div class="splash-glow g1" aria-hidden="true"></div>
+  <div class="splash-glow g2" aria-hidden="true"></div>
+  <div class="splash-grid" aria-hidden="true"></div>
+  <div class="splash-inner">
+    <div class="splash-logo"><img id="splashLogo" src="icon-512.png" alt="돈모아 AI 로고" /></div>
+    <div class="splash-brand">
+      <h1>돈모아 <em>AI</em></h1>
+      <span>DONMOA AI</span>
+    </div>
+    <p class="splash-slogan">새는 돈 막고,<br /><b>모이는 재미</b> 키우는 AI 가계부</p>
+    <div class="splash-chips"><span>🧾 영수증 스캔</span><span>✂️ 고정비 진단</span><span>📈 절약 리포트</span></div>
+    <div class="splash-bar"><i></i></div>
+    <p class="splash-foot">원철프로그램연구소 · DONMOA AI</p>
+  </div>
+  <button class="splash-skip" type="button" id="splashSkip">건너뛰기</button>
+</div>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="logo" aria-hidden="true"><img src="icon-192.png" alt="" /></div>
+    <div class="brand">
+      <h1>돈모아 <span>AI</span></h1>
+      <p>새는 돈 막고, 모이는 재미</p>
+    </div>
+    <div class="top-actions">
+      <button class="pass-pill" id="passPill" type="button" title="이용권 상태">무료 · 오늘 3회</button>
+      <button class="icon-btn" id="topSettings" type="button" aria-label="설정 열기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H10a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="shell">
+
+  <!-- ═══════════════════ 홈 ═══════════════════ -->
+  <section class="view" id="view-home">
+    <div class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-top">
+        <span class="hero-month" id="heroMonth">2026년 12월</span>
+        <span class="hero-tag">이번 달</span>
+      </div>
+      <p class="hero-cap">이번 달 총 지출</p>
+      <div class="hero-amount"><b id="homeTotal">0</b><i>원</i></div>
+      <p class="hero-delta" id="homeDelta">첫 기록을 남겨 보세요</p>
+      <div class="hero-split">
+        <div><span>변동 지출</span><b id="homeVariable">0원</b></div>
+        <div><span>고정비 <em id="homeFixedPct">0%</em></span><b id="homeFixed">0원</b></div>
+      </div>
+    </div>
+
+    <section class="save-card" id="saveCard">
+      <div class="save-head"><span class="spark">✦</span><span>AI가 찾은 절약 가능 금액</span><i class="save-live">LIVE</i></div>
+      <div class="save-nums">
+        <div><b id="saveMonth">0</b><i>원 / 월</i></div>
+        <span class="save-div"></span>
+        <div><b id="saveYear">0</b><i>원 / 년</i></div>
+      </div>
+      <div class="save-meter"><i id="saveMeter"></i></div>
+      <p class="save-note" id="saveNote">고정비를 등록하면 새는 돈을 찾아 드려요</p>
+      <button class="btn block ghost-light" type="button" data-go="report">어디서 새는지 보기 →</button>
+    </section>
+
+    <div class="quick-actions">
+      <button class="qa" type="button" data-go="scan">
+        <span class="qa-ic" style="background:#eef0ff;color:#4f46e5">🧾</span>
+        <span><b>영수증 스캔</b><small>사진 한 장으로 정리</small></span>
+        <span class="qa-arrow">→</span>
+      </button>
+      <button class="qa" type="button" id="qaSms">
+        <span class="qa-ic" style="background:#e9fbf3;color:#0f9d63">💬</span>
+        <span><b>문자로 입력</b><small>카드 결제 문자 붙여넣기</small></span>
+        <span class="qa-arrow">→</span>
+      </button>
+    </div>
+
+    <section class="card" id="quickCard">
+      <div class="card-h">
+        <span class="step">✍️</span>
+        <div><h3>오늘의 기록</h3><p>지출도, 아낀 돈도 3초면 끝</p></div>
+        <button class="mini-link" type="button" id="openMoreAdd">상세 입력</button>
+      </div>
+      <div class="card-b">
+        <div class="seg type-seg" id="entryType" role="group" aria-label="기록 종류">
+          <button class="on" type="button" data-type="expense">💳 지출</button>
+          <button type="button" data-type="saving">🌱 절약</button>
+        </div>
+        <form id="quickForm" autocomplete="off">
+          <div class="quick-line">
+            <input id="qMerchant" type="text" placeholder="어디에 썼나요? (예: 스타벅스 강남점)" maxlength="40" aria-label="사용처" />
+            <label class="quick-amount"><input id="qAmount" type="text" inputmode="numeric" placeholder="0" maxlength="12" aria-label="금액" /><span>원</span></label>
+          </div>
+          <div class="chip-row" id="qCats" role="group" aria-label="카테고리"></div>
+          <div class="attach-row">
+            <button class="attach-btn" type="button" id="photoBtn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.5-4.5 3 3L15 12l5 5"/></svg>
+              사진
+            </button>
+            <input type="file" id="qPhoto" accept="image/*" class="sr-only" />
+            <div class="thumb hidden" id="qThumb"><img alt="첨부 사진 미리보기" /><button type="button" id="qThumbDel" aria-label="사진 삭제">✕</button></div>
+            <button class="attach-btn sticker-pick" type="button" id="stickerBtn">😊 스티커</button>
+            <div class="chosen-sticker hidden" id="qSticker"></div>
+          </div>
+          <div class="quick-foot">
+            <input type="date" id="qDate" aria-label="날짜" />
+            <button class="btn" type="submit" id="qSubmit">지출 추가</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div class="empty-card" id="homeEmpty" hidden>
+      <div class="empty-art">📊</div>
+      <h3>아직 이번 달 기록이 없어요</h3>
+      <p>영수증 샘플 3종을 넣어 보거나, 예시 데이터로 화면을 먼저 둘러보세요.</p>
+      <div class="empty-btns">
+        <button class="btn" type="button" id="fillDemo">예시 데이터로 둘러보기</button>
+        <button class="btn soft" type="button" data-go="scan">영수증 샘플 보기</button>
+      </div>
+    </div>
+
+    <div class="home-grid">
+    <section class="card">
+      <div class="card-h"><span class="step">🍩</span><div><h3>카테고리 비중</h3><p>이번 달 지출을 6묶음으로</p></div></div>
+      <div class="card-b">
+        <div class="chip-filters" id="homeFilters" role="group" aria-label="카테고리 필터"></div>
+        <div class="donut-wrap">
+          <div class="donut" id="homeDonut"><div class="donut-hole"><b id="donutTotal">0</b><span id="donutLabel">전체 지출</span></div></div>
+          <ul class="legend" id="catLegend"></ul>
+        </div>
+        <div class="group-table" id="groupTable"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🧾</span><div><h3>최근 내역</h3><p>눌러서 수정·삭제</p></div><span class="mini-count" id="listCount">0건</span></div>
+      <div class="card-b">
+        <div class="chip-filters small" id="listFilters" role="group" aria-label="내역 카테고리 필터"></div>
+        <div class="exp-list" id="recentList"></div>
+        <div class="list-empty" id="recentEmpty">아직 기록이 없어요. 위에서 바로 추가해 보세요.</div>
+        <button class="btn soft block tiny hidden" type="button" id="listMore">더 보기</button>
+      </div>
+    </section>
+    </div>
+
+    <section class="card diary-card" id="diaryCard">
+      <div class="card-h"><span class="step">🌱</span><div><h3>절약 일기</h3><p>아낀 돈에 스티커를 붙여요</p></div><span class="mini-count" id="diaryTotal">0원</span></div>
+      <div class="card-b">
+        <div class="sticker-cal" id="stickerCal"></div>
+        <div class="sticker-wall" id="stickerWall"></div>
+        <div id="diaryList" class="diary-list"></div>
+        <div class="list-empty" id="diaryEmpty">오늘 참은 커피 한 잔도 기록이 돼요. 절약 탭으로 남겨 보세요.</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <b>돈모아 AI <span>DONMOA AI</span></b>
+      <p>운영 원철프로그램연구소 · 문의 <a href="mailto:uuyt556@gmail.com">uuyt556@gmail.com</a></p>
+      <p><a href="privacy.html">개인정보처리방침</a> · <button class="link-btn" type="button" id="footSettings">이용권·설정</button></p>
+      <p class="fine">돈모아 AI는 지출 기록을 돕는 도구이며, 금융 상품·투자·보험 해지를 대신하지 않습니다. 절약 금액은 입력값을 바탕으로 한 추정치입니다.</p>
+    </footer>
+  </section>
+
+  <!-- ═══════════════════ 영수증 스캔 ═══════════════════ -->
+  <section class="view" id="view-scan" hidden>
+    <div class="page-h">
+      <div><h2>영수증 스캔</h2><p>사진 한 장이면 품목·금액·카테고리까지 정리돼요</p></div>
+      <span class="src-badge" id="scanBadge">AI 스캔</span>
+    </div>
+
+    <div class="scan-grid">
+      <section class="card">
+        <div class="card-h"><span class="step">1</span><div><h3>영수증 사진</h3><p>금액·가맹점이 잘 보이게 찍어 주세요</p></div></div>
+        <div class="card-b">
+          <div class="drop" id="dropZone" tabindex="0" role="button" aria-label="영수증 사진 선택">
+            <div class="drop-ic">🧾</div>
+            <b>영수증 · 결제내역 사진</b>
+            <span>JPG · PNG · WEBP · 10MB 이하</span>
+            <div class="drop-btns">
+              <button class="btn" id="pickGallery" type="button">사진 선택</button>
+              <button class="btn soft" id="pickCamera" type="button">카메라 촬영</button>
+            </div>
+          </div>
+          <div class="preview hidden" id="previewBox">
+            <img id="previewImg" alt="업로드한 영수증 미리보기" />
+            <div class="preview-meta"><b id="previewName">영수증.jpg</b><span id="previewSize"></span></div>
+            <button class="btn soft tiny" id="clearPhoto" type="button">다른 사진</button>
+          </div>
+          <input type="file" id="fileGallery" accept="image/*" class="sr-only" />
+          <input type="file" id="fileCamera" accept="image/*" capture="environment" class="sr-only" />
+          <button class="btn block analyze" id="analyzeBtn" type="button" disabled>AI로 영수증 읽기</button>
+          <p class="fine" id="engineNote">Gemini API 키가 없어도 아래 샘플 3종으로 바로 체험할 수 있어요.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><span class="step">2</span><div><h3>샘플로 바로 체험</h3><p>실제 영수증 구성 그대로</p></div></div>
+        <div class="card-b"><div class="samples" id="sampleList"></div></div>
+      </section>
+
+      <section class="card sms-card" id="smsCard">
+        <div class="card-h"><span class="step">💬</span><div><h3>문자·이체 내역 붙여넣기</h3><p>카드 결제 문자를 그대로 넣으면 지출로 바뀌어요</p></div></div>
+        <div class="card-b">
+          <textarea id="smsInput" rows="5" placeholder="예)
+신한카드(1234) 승인 이원철 15,800원 일시불 12/05 18:32 스타벅스 강남2호점
+카카오뱅크 출금 43,200원 12/05 19:10 이마트 명지점" spellcheck="false"></textarea>
+          <div class="sms-actions">
+            <button class="btn soft tiny" type="button" id="smsExample">예시 넣기</button>
+            <button class="btn" type="button" id="smsParse">문자에서 지출 읽기</button>
+          </div>
+          <div id="smsParsed" class="parsed-wrap"></div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="card-h"><span class="step">🔑</span><div><h3>AI 엔진 연결 <em class="opt">선택</em></h3><p>내 Gemini 키로 사진을 실제로 읽어요</p></div></div>
+        <div class="card-b">
+          <div class="field">
+            <label for="apiKeyInput">Gemini API 키</label>
+            <div class="input-wrap">
+              <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+              <button class="eye" id="eyeKey" type="button" aria-label="키 보기">👁</button>
+            </div>
+            <p class="hint">키는 이 기기 브라우저에만 저장되고, 사진은 Google Gemini API로만 전송돼요. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">키 발급</a></p>
+          </div>
+          <div class="set-actions">
+            <button class="btn tiny" id="saveKey" type="button">저장</button>
+            <button class="btn soft tiny" id="testKey" type="button">연결 확인</button>
+            <button class="btn soft tiny hidden" id="delKey" type="button">삭제</button>
+          </div>
+          <p class="set-state" id="keyState">아직 키가 없어요. 샘플 모드로 동작합니다.</p>
+        </div>
+      </aside>
+
+      <aside class="card">
+        <div class="card-h"><span class="step">💡</span><div><h3>이렇게 찍어요</h3><p>인식률을 높이는 세 가지</p></div></div>
+        <div class="card-b">
+          <ol class="steps">
+            <li><b>합계 금액</b>이 화면에 들어오게</li>
+            <li><b>가맹점 이름</b>은 흔들리지 않게</li>
+            <li>그림자·반사 없이 <b>정면</b>에서</li>
+          </ol>
+          <p class="fine">사진은 분석에만 쓰고 서버에 저장하지 않아요. 키를 등록하지 않으면 사진은 외부로 나가지 않습니다.</p>
+        </div>
+      </aside>
+    </div>
+
+    <section class="card scan-result hidden" id="scanResultCard">
+      <div class="card-h"><span class="step">✅</span><div><h3>인식 결과</h3><p>고칠 부분이 있으면 눌러서 수정하세요</p></div><span class="src-badge" id="scanSource">샘플</span></div>
+      <div class="card-b" id="scanResultBody"></div>
+    </section>
+  </section>
+
+  <!-- ═══════════════════ 고정비·구독 ═══════════════════ -->
+  <section class="view" id="view-fixed" hidden>
+    <div class="page-h">
+      <div><h2>고정비·구독 관리</h2><p>매달 자동으로 나가는 돈을 한눈에</p></div>
+      <span class="src-badge">누수 진단</span>
+    </div>
+
+    <div class="fixed-sum">
+      <div class="fsum-main">
+        <span>매달 나가는 고정비</span>
+        <b id="fixedTotal">0원</b>
+        <small id="fixedYear">연 0원</small>
+      </div>
+      <div class="fsum-side">
+        <div><span>구독 건강 점수</span><b id="subScore">—</b></div>
+        <div><span>새는 돈</span><b id="fixedWaste" class="warn">0원</b></div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card-h"><span class="step">➕</span><div><h3>고정비 추가</h3><p>구독·통신·보험·운동 무엇이든</p></div></div>
+      <div class="card-b">
+        <form id="fixedForm" autocomplete="off">
+          <div class="form-grid">
+            <label class="fld wide"><span>이름</span><input id="fxName" type="text" placeholder="예: 넷플릭스" maxlength="30" /></label>
+            <label class="fld"><span>금액</span><input id="fxAmount" type="text" inputmode="numeric" placeholder="0" maxlength="12" /></label>
+            <label class="fld"><span>결제 주기</span>
+              <select id="fxCycle"><option value="monthly">매월</option><option value="yearly">매년</option></select>
+            </label>
+            <label class="fld"><span>분류</span><select id="fxGroup"></select></label>
+            <label class="fld"><span>사용 빈도</span>
+              <select id="fxUsage">
+                <option value="often">자주 써요</option>
+                <option value="sometimes" selected>가끔 써요</option>
+                <option value="rarely">거의 안 써요</option>
+                <option value="never">한 번도 안 썼어요</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn block" type="submit">고정비 등록</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🏷️</span><div><h3>자주 쓰는 고정비</h3><p>누르면 바로 추가돼요 · 요금은 대표 시세</p></div></div>
+      <div class="card-b"><div class="preset-grid" id="presetGrid"></div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">📋</span><div><h3>내 고정비 <em class="opt" id="fixedCount">0개</em></h3><p>사용 빈도를 바꾸면 진단이 다시 계산돼요</p></div></div>
+      <div class="card-b">
+        <div class="fixed-cats" id="fixedCats"></div>
+        <div class="chip-filters small" id="fixedFilters" role="group" aria-label="고정비 카테고리 필터"></div>
+        <div id="fixedList" class="fixed-list"></div><div class="list-empty" id="fixedEmpty">아직 등록한 고정비가 없어요. 위에서 추가해 보세요.</div></div>
+    </section>
+
+    <section class="card diag-card" id="diagCard">
+      <div class="card-h"><span class="step">🔍</span><div><h3>숨은 고정비 누수 진단</h3><p>안 쓰는 구독·중복·요금제를 찾아요</p></div><span class="src-badge" id="diagBadge">0건</span></div>
+      <div class="card-b" id="diagBody"></div>
+    </section>
+  </section>
+
+  <!-- ═══════════════════ 절약 리포트 ═══════════════════ -->
+  <section class="view" id="view-report" hidden>
+    <div class="page-h">
+      <div><h2>절약 리포트</h2><p>새는 돈을 찾고, 1년 절약액을 계산해요</p></div>
+      <div class="month-nav">
+        <button type="button" id="prevMonth" aria-label="이전 달">‹</button>
+        <b id="reportMonth">2026년 12월</b>
+        <button type="button" id="nextMonth" aria-label="다음 달">›</button>
+      </div>
+    </div>
+
+    <div class="report-hero">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="11" />
+          <circle id="scoreRing" cx="60" cy="60" r="50" fill="none" stroke="#5ef0b4" stroke-width="11" stroke-linecap="round"
+                  stroke-dasharray="314" stroke-dashoffset="314" transform="rotate(-90 60 60)" />
+        </svg>
+        <div class="ring-center"><b id="scoreNum">0</b><span>구독 건강 점수</span></div>
+      </div>
+      <div class="report-hero-copy">
+        <span class="eyebrow">이번 달 절약 가능</span>
+        <b id="reportSaveMonth">0원</b>
+        <p>1년으로 환산하면 <em id="reportSaveYear">0원</em></p>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🎚️</span><div><h3>1년 절약 시뮬레이터</h3><p>슬라이더를 움직여 보세요</p></div><span class="src-badge" id="simTotal">월 0원</span></div>
+      <div class="card-b">
+        <div id="leverList" class="lever-list"></div>
+        <div class="sim-result">
+          <div><span>이번 달 아낄 수 있는 돈</span><b id="simMonth">0원</b></div>
+          <div class="sim-big"><span>1년이면</span><b id="simYear">0원</b></div>
+        </div>
+        <p class="fine">입력한 이번 달 지출을 기준으로 한 추정치예요. 고정비 정리 금액은 누수 진단 결과를 반영합니다.</p>
+      </div>
+    </section>
+
+    <div class="report-grid">
+      <section class="card">
+        <div class="card-h"><span class="step">📊</span><div><h3>카테고리 TOP</h3><p id="reportMonthSub">이번 달</p></div></div>
+        <div class="card-b">
+          <div class="chip-filters small" id="reportFilters" role="group" aria-label="리포트 카테고리 필터"></div>
+          <div id="catBars" class="cat-bars"></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><span class="step">📈</span><div><h3>최근 6개월</h3><p>월별 총 지출</p></div></div>
+        <div class="card-b"><div id="trendBars" class="trend"></div></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🩹</span><div><h3>줄일 수 있는 지출</h3><p>영수증에서 AI가 찾은 낭비 항목</p></div><span class="src-badge" id="wasteBadge">0원</span></div>
+      <div class="card-b">
+        <div id="wasteList" class="waste-list"></div>
+        <div class="list-empty" id="wasteEmpty">이번 달 낭비로 표시된 항목이 없어요. 깔끔해요! 🎉</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">📤</span><div><h3>리포트 내보내기</h3><p>PDF 인쇄 · CSV 저장</p></div></div>
+      <div class="card-b">
+        <div class="export-row">
+          <button class="btn soft" type="button" id="exportCsv">CSV 저장</button>
+          <button class="btn soft" type="button" id="exportPdf">PDF로 인쇄</button>
+          <span class="pass-only hidden" id="exportPass">멤버십 전용 · 무료는 3건까지</span>
+        </div>
+        <p class="fine">PDF는 인쇄 화면에서 "PDF로 저장"을 선택하세요.</p>
+      </div>
+    </section>
+  </section>
+
+  <!-- ═══════════════════ 멤버십·설정 ═══════════════════ -->
+  <section class="view" id="view-settings" hidden>
+    <div class="page-h">
+      <div><h2>멤버십·설정</h2><p>이용권과 데이터를 관리해요</p></div>
+    </div>
+
+    <section class="member-card" id="memberCard">
+      <div class="member-head">
+        <span class="member-badge">DONMOA PASS</span>
+        <span class="member-state" id="memberState">무료 회원</span>
+      </div>
+      <h3 id="memberTitle">AI 영수증 스캔을 더 쓰고 싶다면</h3>
+      <p id="memberDesc">무료는 하루 3회까지 사진으로 읽을 수 있어요. 패스는 무제한 스캔 + 리포트 내보내기.</p>
+      <div class="plans" id="planGrid"></div>
+      <div class="bank-box">
+        <div><b>카카오뱅크</b><span>3333-06-3329778 · 이원철</span></div>
+        <button class="btn soft tiny" type="button" id="copyAccount">계좌 복사</button>
+      </div>
+      <p class="fine">입금 후 아래에 이용권 코드를 넣으면 바로 열려요. 자동 갱신은 없습니다.</p>
+      <div class="code-box">
+        <input id="codeInput" type="text" placeholder="이용권 코드 (예: DM-L-XXXXX)" maxlength="20" autocomplete="off" spellcheck="false" />
+        <button class="btn" type="button" id="useCode">등록</button>
+      </div>
+      <p class="set-state" id="codeState"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🔑</span><div><h3>Gemini API 키</h3><p>사진 자동 인식에 쓰여요 · 선택</p></div></div>
+      <div class="card-b">
+        <div class="input-wrap">
+          <input type="password" id="apiKeyInput2" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+          <button class="eye" id="eyeKey2" type="button" aria-label="키 보기">👁</button>
+        </div>
+        <div class="set-actions">
+          <button class="btn tiny" id="saveKey2" type="button">저장</button>
+          <button class="btn soft tiny" id="testKey2" type="button">연결 확인</button>
+          <button class="btn soft tiny hidden" id="delKey2" type="button">삭제</button>
+        </div>
+        <p class="set-state" id="keyState2">키를 넣으면 영수증 사진을 AI가 읽어요. 키는 이 기기에만 저장됩니다.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">🗂️</span><div><h3>데이터</h3><p>이 기기 브라우저에만 저장돼요</p></div></div>
+      <div class="card-b">
+        <div class="data-rows">
+          <div><b>지출 기록</b><span id="dataExpenses">0건</span></div>
+          <div><b>고정비</b><span id="dataFixed">0개</span></div>
+          <div><b>절약 기록</b><span id="dataSavings">0건</span></div>
+          <div><b>저장 용량</b><span id="dataSize">0KB</span></div>
+        </div>
+        <div class="set-actions wrap">
+          <button class="btn soft tiny" type="button" id="backupJson">JSON 백업</button>
+          <button class="btn soft tiny" type="button" id="restoreJson">백업 복원</button>
+          <button class="btn soft tiny" type="button" id="exportCsv2">CSV 저장</button>
+          <button class="btn soft tiny danger" type="button" id="resetAll">전체 삭제</button>
+        </div>
+        <input type="file" id="restoreFile" accept="application/json,.json" class="sr-only" />
+        <p class="fine">로그인 없이 쓰는 앱이라 브라우저를 지우면 기록도 사라져요. 가끔 JSON으로 백업해 두세요.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="step">ℹ️</span><div><h3>앱 정보</h3><p>원철프로그램연구소</p></div></div>
+      <div class="card-b about">
+        <p><b>돈모아 AI DonMoa AI</b> <span id="appVersion">v1.0.0</span></p>
+        <p>AI 영수증·고정비 절약 가계부 · 문의 <a href="mailto:uuyt556@gmail.com">uuyt556@gmail.com</a></p>
+        <p><a href="privacy.html">개인정보처리방침</a></p>
+        <p class="fine">돈모아 AI는 지출 기록을 돕는 도구입니다. 보험·통신 해지, 금융 상품 가입을 대신하지 않으며 절약 금액은 추정치입니다.</p>
+      </div>
+    </section>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="주요 메뉴">
+  <button class="tab on" type="button" data-tab="home" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+    <span>홈</span>
+  </button>
+  <button class="tab" type="button" data-tab="scan">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8"/><path d="M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8"/><path d="M21 16v2.5A2.5 2.5 0 0 1 18.5 21H16"/><path d="M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><path d="M7 12h10"/></svg>
+    <span>스캔</span>
+  </button>
+  <button class="tab" type="button" data-tab="fixed">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M4 10h16"/><path d="M7.5 14.5h3"/></svg>
+    <span>고정비</span>
+  </button>
+  <button class="tab" type="button" data-tab="report">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+    <span>리포트</span>
+  </button>
+  <button class="tab" type="button" data-tab="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-1.5a4.5 4.5 0 0 0-4.5-4.5h-7A4.5 4.5 0 0 0 4 19.5V21"/><circle cx="12" cy="7.5" r="3.7"/></svg>
+    <span>멤버십</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 이용권 시트 -->
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-back" id="sheetBack"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="sheet-x" type="button" id="sheetClose" aria-label="닫기">✕</button>
+    <span class="sheet-badge">DONMOA PASS</span>
+    <h3 id="sheetTitle">패스로 열기</h3>
+    <p class="sheet-sub" id="sheetSub">AI 영수증 스캔을 무제한으로, 리포트도 내보내요.</p>
+    <div class="plans" id="sheetPlans"></div>
+    <div class="bank-box">
+      <div><b>카카오뱅크</b><span>3333-06-3329778 · 이원철</span></div>
+      <button class="btn soft tiny" type="button" id="copyAccount2">계좌 복사</button>
+    </div>
+    <div class="code-box">
+      <input id="sheetCode" type="text" placeholder="이용권 코드" maxlength="20" autocomplete="off" spellcheck="false" />
+      <button class="btn" type="button" id="sheetUse">등록</button>
+    </div>
+    <p class="set-state" id="sheetState"></p>
+    <p class="fine">입금 후 코드를 등록하면 바로 열려요. 자동 갱신은 없습니다.</p>
+  </div>
+</div>
+
+<!-- 스티커 시트 -->
+<div class="sheet-wrap" id="stickerSheet" hidden>
+  <div class="sheet-back" id="stickerBack"></div>
+  <div class="sheet sticker-sheet" role="dialog" aria-modal="true" aria-labelledby="stickerTitle">
+    <button class="sheet-x" type="button" id="stickerClose" aria-label="닫기">✕</button>
+    <span class="sheet-badge">DONMOA STICKER</span>
+    <h3 id="stickerTitle">오늘의 스티커</h3>
+    <p class="sheet-sub">아낀 돈, 지킨 소비에 딱 맞는 스티커를 붙여 보세요.</p>
+    <div class="sticker-grid" id="stickerGrid"></div>
+    <button class="btn soft block tiny" type="button" id="stickerClear">스티커 없이 저장</button>
+  </div>
+</div>
+
+<!-- 기록 수정 시트 -->
+<div class="sheet-wrap" id="editSheet" hidden>
+  <div class="sheet-back" id="editBack"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <button class="sheet-x" type="button" id="editClose" aria-label="닫기">✕</button>
+    <h3 id="editTitle">기록 수정</h3>
+    <div id="editBody"></div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
