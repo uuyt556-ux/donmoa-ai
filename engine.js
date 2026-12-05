@@ -107,6 +107,142 @@
   };
   var USAGE_ORDER = ['often', 'sometimes', 'rarely', 'never'];
 
+  /* ───────── 카드사 · 내 카드 · 정기 자동기입 ───────── */
+  var CARD_COMPANIES = [
+    { id: 'shinhan', name: '신한카드', short: '신한', badge: '신한카드', aliases: ['신한'], color: '#1f4fd8' },
+    { id: 'kb', name: 'KB국민카드', short: 'KB국민', badge: 'KB국민', aliases: ['국민', 'kb'], color: '#e2a300' },
+    { id: 'samsung', name: '삼성카드', short: '삼성', badge: '삼성카드', aliases: ['삼성'], color: '#1b3fa0' },
+    { id: 'hyundai', name: '현대카드', short: '현대', badge: '현대카드', aliases: ['현대'], color: '#101c4c' },
+    { id: 'lotte', name: '롯데카드', short: '롯데', badge: '롯데카드', aliases: ['롯데'], color: '#c8102e' },
+    { id: 'hana', name: '하나카드', short: '하나', badge: '하나카드', aliases: ['하나'], color: '#00857e' },
+    { id: 'woori', name: '우리카드', short: '우리', badge: '우리카드', aliases: ['우리'], color: '#0067ac' },
+    { id: 'nh', name: 'NH농협카드', short: '농협', badge: '농협카드', aliases: ['농협', 'nh'], color: '#0a8a3c' },
+    { id: 'kakao', name: '카카오뱅크', short: '카뱅', badge: '카뱅', aliases: ['카카오'], color: '#a08b00' },
+    { id: 'toss', name: '토스뱅크', short: '토스', badge: '토스', aliases: ['토스'], color: '#2f6fed' },
+    { id: 'etc', name: '기타 카드사', short: '기타', badge: '기타', aliases: [], color: '#63796f' }
+  ];
+  var CARD_COMPANY_MAP = {};
+  CARD_COMPANIES.forEach(function (c) { CARD_COMPANY_MAP[c.id] = c; });
+  function cardCompanyInfo(id) { return CARD_COMPANY_MAP[id] || CARD_COMPANY_MAP.etc; }
+  function cardTypeLabel(type) { return type === 'check' ? '체크' : '신용'; }
+
+  /* 카드에 묶을 수 있는 정기 지출 프리셋 (대표 시세) */
+  var CARD_RULE_PRESETS = [
+    { key: 'telecom', name: '통신비', amount: 55000, day: 15, category: 'telecom', emoji: '📶' },
+    { key: 'netflix', name: '넷플릭스', amount: 13500, day: 8, category: 'fixed', emoji: '📺' },
+    { key: 'coupang', name: '쿠팡 와우 멤버십', amount: 7890, day: 5, category: 'fixed', emoji: '🛒' },
+    { key: 'maint', name: '관리비', amount: 180000, day: 25, category: 'living', emoji: '🏠' },
+    { key: 'transport', name: '교통비 충전', amount: 50000, day: 1, category: 'transport', emoji: '🚌' },
+    { key: 'insurance', name: '보험료', amount: 128000, day: 10, category: 'insurance', emoji: '🛡️' },
+    { key: 'internet', name: '인터넷·IPTV', amount: 33000, day: 20, category: 'telecom', emoji: '🌐' },
+    { key: 'youtube', name: '유튜브 프리미엄', amount: 14900, day: 12, category: 'fixed', emoji: '▶️' },
+    { key: 'gym', name: '헬스장', amount: 55000, day: 3, category: 'health', emoji: '💪' },
+    { key: 'rental', name: '정수기·렌탈', amount: 25000, day: 18, category: 'living', emoji: '💧' }
+  ];
+  var CARD_RULE_MAP = {};
+  CARD_RULE_PRESETS.forEach(function (p) { CARD_RULE_MAP[p.key] = p; });
+
+  function cardNameOf(card) {
+    if (!card) return '카드';
+    return card.alias || card.companyName || cardCompanyInfo(card.company).name;
+  }
+  function cardBadge(card) {
+    if (!card) return '';
+    return cardTypeLabel(card.type) + '·' + (cardCompanyInfo(card.company).badge || card.companyName || '카드');
+  }
+  function activeCards(list) { return (list || []).filter(function (c) { return c && c.active !== false; }); }
+
+  /* 문자에서 카드사 힌트·끝 4자리 뽑기 */
+  function cardHintOf(text) {
+    var s = String(text || '');
+    var low = s.toLowerCase();
+    var hint = { companyId: '', company: '', last4: '' };
+    for (var i = 0; i < CARD_COMPANIES.length; i++) {
+      var c = CARD_COMPANIES[i];
+      for (var j = 0; j < c.aliases.length; j++) {
+        if (low.indexOf(c.aliases[j]) !== -1) { hint.companyId = c.id; hint.company = c.name; break; }
+      }
+      if (hint.companyId) break;
+    }
+    var m = s.match(/[([\uFF08]\s*(\d{4})\s*[)\]\uFF09]/);
+    if (!m) m = s.match(/끝\s*(\d{4})(?!\d)/);
+    if (!m) m = s.match(/카드\s*(\d{4})(?!\d)/);
+    if (m) hint.last4 = m[1];
+    return hint;
+  }
+
+  /* 힌트(끝 4자리 → 카드사)로 내 카드 찾기 */
+  function matchCard(hint, cards) {
+    if (!hint) return null;
+    var list = activeCards(cards);
+    if (!list.length) return null;
+    if (hint.last4) {
+      for (var i = 0; i < list.length; i++) if (String(list[i].last4 || '') && String(list[i].last4) === String(hint.last4)) return list[i];
+    }
+    if (hint.companyId) {
+      var same = list.filter(function (c) { return c.company === hint.companyId; });
+      if (same.length) return same.filter(function (c) { return c.primary; })[0] || same[0];
+    }
+    return null;
+  }
+  function matchCardText(text, cards) { return matchCard(cardHintOf(text), cards); }
+
+  /* 자동 기입 중복 방지 키: 카드 + 규칙 + 연월 */
+  function ruleKey(cardId, ruleId, mkey) { return String(cardId) + '|' + String(ruleId) + '|' + String(mkey); }
+
+  /* 이번 달 아직 안 들어간, 날짜가 도래한(또는 force면 전부) 규칙 */
+  function dueCardRules(cards, expenses, mkey, todayDay, force) {
+    var used = {};
+    (expenses || []).forEach(function (e) {
+      if (e && e.autoKey && String(e.date || '').slice(0, 7) === mkey) used[e.autoKey] = true;
+    });
+    var out = [];
+    activeCards(cards).forEach(function (card) {
+      (card.rules || []).forEach(function (rule) {
+        if (!rule || rule.active === false) return;
+        var key = ruleKey(card.id, rule.id, mkey);
+        if (used[key]) return;
+        var day = Math.max(1, Number(rule.day) || 1);
+        if (!force && day > Number(todayDay || 1)) return;
+        out.push({ card: card, rule: rule, key: key });
+      });
+    });
+    return out;
+  }
+
+  /* 규칙 → 이번 달 지출 기록 */
+  function cardFillExpense(card, rule, mkey) {
+    var parts = String(mkey || monthKey(new Date())).split('-');
+    var y = Number(parts[0]), m = Number(parts[1]);
+    var last = new Date(y, m, 0).getDate();
+    var day = Math.min(Math.max(1, Number(rule.day) || 1), last || 28);
+    return {
+      id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: String(mkey) + '-' + pad(day),
+      merchant: String(rule.name || '정기 결제'),
+      amount: num(rule.amount),
+      category: CAT_MAP[rule.category] ? rule.category : guessCategory(rule.name),
+      items: [], source: 'card', waste: 0,
+      note: cardNameOf(card) + ' 정기결제 자동 기입',
+      sticker: '', photo: '', createdAt: new Date().toISOString(),
+      cardId: card.id, cardName: cardNameOf(card), cardType: card.type || 'credit',
+      cardCompany: cardCompanyInfo(card.company).name,
+      ruleId: rule.id, autoKey: ruleKey(card.id, rule.id, mkey)
+    };
+  }
+
+  /* 카드별 이번 달 사용 합계 */
+  function cardMonthTotals(cards, expenses, mkey) {
+    var map = {}, counts = {};
+    (expenses || []).forEach(function (e) {
+      if (!e || !e.cardId) return;
+      if (mkey && String(e.date || '').slice(0, 7) !== mkey) return;
+      map[e.cardId] = (map[e.cardId] || 0) + num(e.amount);
+      counts[e.cardId] = (counts[e.cardId] || 0) + 1;
+    });
+    return { total: map, count: counts };
+  }
+
   /* ───────── 영수증 샘플 3종 ───────── */
   var SAMPLES = [
     {
@@ -317,7 +453,8 @@
       amount: amt.value,
       category: guessCategory(text),
       source: 'sms',
-      note: text.length > 90 ? '' : text
+      note: text.length > 90 ? '' : text,
+      cardHint: cardHintOf(text)
     };
   }
 
@@ -637,30 +774,33 @@
     var now = new Date();
     var y = now.getFullYear(), mo = now.getMonth();
     function d(day) { return isoDate(new Date(y, mo, Math.min(day, now.getDate()))); }
+    var C1 = { cardId: 'card-shinhan', cardName: '주력 신한카드', cardType: 'credit', cardCompany: '신한카드' };
+    var C2 = { cardId: 'card-kb-check', cardName: '생활비 체크카드', cardType: 'check', cardCompany: 'KB국민카드' };
+    function mix(a, b) { var o = {}; for (var k in a) o[k] = a[k]; for (var j in b) o[j] = b[j]; return o; }
     function mk(id, date, merchant, amount, category, extra) {
       var e = { id: id, date: date, merchant: merchant, amount: amount, category: category, items: [], source: 'demo', note: '', waste: 0, sticker: '', photo: '', createdAt: new Date().toISOString() };
       if (extra) { for (var k in extra) e[k] = extra[k]; }
       return e;
     }
     return [
-      mk('d01', d(1), '이마트 명지점', 68400, 'grocery', { sticker: 'grocery', items: [{ name: '주간 장보기', qty: 1, price: 68400, amount: 68400, cat: 'grocery' }] }),
-      mk('d02', d(2), '배달의민족 · 교촌치킨', 24500, 'food', { sticker: 'no-delivery' }),
-      mk('d03', d(2), '스타벅스 강남2호점', 9000, 'cafe', { sticker: 'coffee' }),
-      mk('d04', d(3), '카카오T 택시', 14200, 'transport'),
-      mk('d05', d(4), '올리브영', 32800, 'shopping', { waste: 9800, sticker: 'reflect', items: [{ name: '핸드크림', qty: 2, price: 11500, amount: 23000, cat: 'shopping' }, { name: '한정판 립밤', qty: 1, price: 9800, amount: 9800, cat: 'shopping', wasteful: true, why: '필요 없이 눈에 띄어 산 화장품' }] }),
-      mk('d06', d(5), 'GS25 명지오션점', 8600, 'cafe', { waste: 1900, items: [{ name: '삼각김밥', qty: 1, price: 3400, amount: 3400, cat: 'food' }, { name: '아이스 아메리카노', qty: 1, price: 2000, amount: 2000, cat: 'cafe' }, { name: '포카칩', qty: 1, price: 1900, amount: 1900, cat: 'cafe', wasteful: true, why: '장보기 목록에 없던 간식' }, { name: '초코우유', qty: 1, price: 1300, amount: 1300, cat: 'cafe' }] }),
-      mk('d07', d(5), '쿠팡', 45900, 'shopping'),
-      mk('d08', d(6), '김밥천국', 9500, 'food', { sticker: 'cook' }),
-      mk('d09', d(6), '메가커피', 3500, 'cafe'),
+      mk('d01', d(1), '이마트 명지점', 68400, 'grocery', mix({ sticker: 'grocery', items: [{ name: '주간 장보기', qty: 1, price: 68400, amount: 68400, cat: 'grocery' }] }, C2)),
+      mk('d02', d(2), '배달의민족 · 교촌치킨', 24500, 'food', mix({ sticker: 'no-delivery' }, C1)),
+      mk('d03', d(2), '스타벅스 강남2호점', 9000, 'cafe', mix({ sticker: 'coffee' }, C1)),
+      mk('d04', d(3), '카카오T 택시', 14200, 'transport', mix({}, C1)),
+      mk('d05', d(4), '올리브영', 32800, 'shopping', mix({ waste: 9800, sticker: 'reflect', items: [{ name: '핸드크림', qty: 2, price: 11500, amount: 23000, cat: 'shopping' }, { name: '한정판 립밤', qty: 1, price: 9800, amount: 9800, cat: 'shopping', wasteful: true, why: '필요 없이 눈에 띄어 산 화장품' }] }, C1)),
+      mk('d06', d(5), 'GS25 명지오션점', 8600, 'cafe', mix({ waste: 1900, items: [{ name: '삼각김밥', qty: 1, price: 3400, amount: 3400, cat: 'food' }, { name: '아이스 아메리카노', qty: 1, price: 2000, amount: 2000, cat: 'cafe' }, { name: '포카칩', qty: 1, price: 1900, amount: 1900, cat: 'cafe', wasteful: true, why: '장보기 목록에 없던 간식' }, { name: '초코우유', qty: 1, price: 1300, amount: 1300, cat: 'cafe' }] }, C2)),
+      mk('d07', d(5), '쿠팡', 45900, 'shopping', mix({}, C1)),
+      mk('d08', d(6), '김밥천국', 9500, 'food', mix({ sticker: 'cook' }, C2)),
+      mk('d09', d(6), '메가커피', 3500, 'cafe', mix({}, C2)),
       mk('d10', d(7), '관리비 자동이체', 187000, 'living'),
-      mk('d11', d(7), 'CGV 영화 2인', 30000, 'leisure'),
-      mk('d12', d(8), '파리바게뜨', 12800, 'cafe'),
-      mk('d13', d(8), '쿠팡이츠 · 샐러드', 16900, 'food', { sticker: 'no-delivery' }),
-      mk('d14', d(9), '지하철 교통카드 충전', 50000, 'transport'),
-      mk('d15', d(9), '다이소', 8500, 'living'),
-      mk('d16', d(10), '네이버쇼핑 · 생활용품', 27400, 'shopping', { waste: 6900, sticker: 'no-shop', items: [{ name: '주방 수납용품', qty: 1, price: 20500, amount: 20500, cat: 'living' }, { name: '미니 가습기', qty: 1, price: 6900, amount: 6900, cat: 'living', wasteful: true, why: '이미 가습기가 있는데 하나 더 삼' }] }),
-      mk('d17', d(10), '투썸플레이스', 6300, 'cafe'),
-      mk('d18', d(11), '이마트24', 11200, 'cafe', { waste: 2400, items: [{ name: '샌드위치', qty: 1, price: 4800, amount: 4800, cat: 'food' }, { name: '바나나우유', qty: 1, price: 4000, amount: 4000, cat: 'cafe' }, { name: '과자 2봉', qty: 1, price: 2400, amount: 2400, cat: 'cafe', wasteful: true, why: '계산대 앞에서 충동구매' }] })
+      mk('d11', d(7), 'CGV 영화 2인', 30000, 'leisure', mix({}, C1)),
+      mk('d12', d(8), '파리바게뜨', 12800, 'cafe', mix({}, C2)),
+      mk('d13', d(8), '쿠팡이츠 · 샐러드', 16900, 'food', mix({ sticker: 'no-delivery' }, C1)),
+      mk('d14', d(9), '지하철 교통카드 충전', 50000, 'transport', mix({}, C2)),
+      mk('d15', d(9), '다이소', 8500, 'living', mix({}, C2)),
+      mk('d16', d(10), '네이버쇼핑 · 생활용품', 27400, 'shopping', mix({ waste: 6900, sticker: 'no-shop', items: [{ name: '주방 수납용품', qty: 1, price: 20500, amount: 20500, cat: 'living' }, { name: '미니 가습기', qty: 1, price: 6900, amount: 6900, cat: 'living', wasteful: true, why: '이미 가습기가 있는데 하나 더 삼' }] }, C1)),
+      mk('d17', d(10), '투썸플레이스', 6300, 'cafe', mix({}, C1)),
+      mk('d18', d(11), '이마트24', 11200, 'cafe', mix({ waste: 2400, items: [{ name: '샌드위치', qty: 1, price: 4800, amount: 4800, cat: 'food' }, { name: '바나나우유', qty: 1, price: 4000, amount: 4000, cat: 'cafe' }, { name: '과자 2봉', qty: 1, price: 2400, amount: 2400, cat: 'cafe', wasteful: true, why: '계산대 앞에서 충동구매' }] }, C2))
     ];
   }
   function demoFixed() {
@@ -678,6 +818,28 @@
       f('fx08', 'gym', '헬스장 6개월권', 55000, 'health', 'rarely'),
       f('fx09', 'melon', '멜론 스트리밍', 10900, 'music', 'never'),
       f('fx10', 'chatgpt', 'ChatGPT Plus', 29000, 'ai', 'often')
+    ];
+  }
+  function demoCards() {
+    var stamp = new Date().toISOString();
+    return [
+      {
+        id: 'card-shinhan', type: 'credit', company: 'shinhan', companyName: '신한카드',
+        alias: '주력 신한카드', last4: '1234', primary: true, active: true, createdAt: stamp,
+        rules: [
+          { id: 'cr-s1', name: '통신비 (SKT)', amount: 65000, day: 15, category: 'telecom', preset: 'telecom' },
+          { id: 'cr-s2', name: '넷플릭스', amount: 13500, day: 8, category: 'fixed', preset: 'netflix' },
+          { id: 'cr-s3', name: '관리비 자동이체', amount: 187000, day: 25, category: 'living', preset: 'maint' }
+        ]
+      },
+      {
+        id: 'card-kb-check', type: 'check', company: 'kb', companyName: 'KB국민카드',
+        alias: '생활비 체크카드', last4: '8842', primary: false, active: true, createdAt: stamp,
+        rules: [
+          { id: 'cr-k1', name: '교통비 충전', amount: 50000, day: 1, category: 'transport', preset: 'transport' },
+          { id: 'cr-k2', name: '쿠팡 와우 멤버십', amount: 7890, day: 5, category: 'fixed', preset: 'coupang' }
+        ]
+      }
     ];
   }
   function demoSavings() {
@@ -699,11 +861,16 @@
     SAMPLES: SAMPLES, STICKERS: STICKERS, STICKER_MAP: STICKER_MAP, stickerOf: stickerOf,
     LEVERS: LEVERS,
     guessCategory: guessCategory, parseSms: parseSms, parseLine: parseLine,
+    CARD_COMPANIES: CARD_COMPANIES, cardCompanyInfo: cardCompanyInfo, cardTypeLabel: cardTypeLabel,
+    CARD_RULE_PRESETS: CARD_RULE_PRESETS, CARD_RULE_MAP: CARD_RULE_MAP,
+    cardHintOf: cardHintOf, matchCard: matchCard, matchCardText: matchCardText,
+    ruleKey: ruleKey, dueCardRules: dueCardRules, cardFillExpense: cardFillExpense,
+    cardMonthTotals: cardMonthTotals, cardNameOf: cardNameOf, cardBadge: cardBadge,
     sampleItems: sampleItems, sampleTotal: sampleTotal, sampleExpense: sampleExpense,
     monthlyOf: monthlyOf, yearlyOf: yearlyOf, fixedMonthlyTotal: fixedMonthlyTotal,
     diagnose: diagnose, summary: summary, monthDelta: monthDelta, trend: trend,
     simulate: simulate, normalizeScan: normalizeScan,
-    demoExpenses: demoExpenses, demoFixed: demoFixed, demoSavings: demoSavings,
+    demoExpenses: demoExpenses, demoFixed: demoFixed, demoSavings: demoSavings, demoCards: demoCards,
     fmtWon: fmtWon, isoDate: isoDate, monthKey: monthKey, parseDate: parseDate,
     prevMonthKey: prevMonthKey, nextMonthKey: nextMonthKey, inMonth: inMonth
   };

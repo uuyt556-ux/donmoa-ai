@@ -109,6 +109,11 @@
       </button>
     </div>
 
+    <section class="card cards-home" id="homeCards">
+      <div class="card-h"><span class="step">💳</span><div><h3>내 카드</h3><p>등록한 카드로 이번 달 얼마 썼는지</p></div><button class="mini-link" type="button" id="openCards">카드 관리</button></div>
+      <div class="card-b"><div class="hc-list" id="homeCardList"></div></div>
+    </section>
+
     <section class="card" id="quickCard">
       <div class="card-h">
         <span class="step">✍️</span>
@@ -135,6 +140,10 @@
             <div class="thumb hidden" id="qThumb"><img alt="첨부 사진 미리보기" /><button type="button" id="qThumbDel" aria-label="사진 삭제">✕</button></div>
             <button class="attach-btn sticker-pick" type="button" id="stickerBtn">😊 스티커</button>
             <div class="chosen-sticker hidden" id="qSticker"></div>
+          </div>
+          <div class="card-pick-row" id="qCardWrap">
+            <span class="cp-label">💳 결제 카드</span>
+            <select id="qCard" aria-label="결제 카드"></select>
           </div>
           <div class="quick-foot">
             <input type="date" id="qDate" aria-label="날짜" />
@@ -305,6 +314,16 @@
       </div>
     </div>
 
+    <section class="card cards-manage" id="cardManage">
+      <div class="card-h"><span class="step">💳</span><div><h3>내 카드 관리 <em class="opt" id="cardCount">0개</em></h3><p>신용·체크카드를 등록하면 정기결제가 알아서 기입돼요</p></div><button class="mini-link" type="button" id="addCard">+ 카드 등록</button></div>
+      <div class="card-b">
+        <div class="card-sum" id="cardSum"></div>
+        <div class="cd-list" id="cardList"></div>
+        <div class="list-empty" id="cardEmpty">아직 등록한 카드가 없어요. <b>+ 카드 등록</b>을 눌러 신용·체크카드를 넣어 보세요.</div>
+        <p class="card-limit">웹 버전에서는 등록 카드의 정기결제·고정비 자동 기입과 결제 문자 자동 매칭을 지원하며, 추후 안드로이드 앱(플레이스토어) 출시 시 카드 결제 알림 실시간 자동 기입까지 연동 가능합니다.</p>
+      </div>
+    </section>
+
     <section class="card">
       <div class="card-h"><span class="step">➕</span><div><h3>고정비 추가</h3><p>구독·통신·보험·운동 무엇이든</p></div></div>
       <div class="card-b">
@@ -472,6 +491,7 @@
           <div><b>지출 기록</b><span id="dataExpenses">0건</span></div>
           <div><b>고정비</b><span id="dataFixed">0개</span></div>
           <div><b>절약 기록</b><span id="dataSavings">0건</span></div>
+          <div><b>등록 카드</b><span id="dataCards">0개</span></div>
           <div><b>저장 용량</b><span id="dataSize">0KB</span></div>
         </div>
         <div class="set-actions wrap">
@@ -488,7 +508,7 @@
     <section class="card">
       <div class="card-h"><span class="step">ℹ️</span><div><h3>앱 정보</h3><p>원철프로그램연구소</p></div></div>
       <div class="card-b about">
-        <p><b>돈모아 AI DonMoa AI</b> <span id="appVersion">v1.0.0</span></p>
+        <p><b>돈모아 AI DonMoa AI</b> <span id="appVersion">v1.1.0</span></p>
         <p>AI 영수증·고정비 절약 가계부 · 문의 <a href="mailto:uuyt556@gmail.com">uuyt556@gmail.com</a></p>
         <p><a href="privacy.html">개인정보처리방침</a></p>
         <p class="fine">돈모아 AI는 지출 기록을 돕는 도구입니다. 보험·통신 해지, 금융 상품 가입을 대신하지 않으며 절약 금액은 추정치입니다.</p>
@@ -554,6 +574,50 @@
     <p class="sheet-sub">아낀 돈, 지킨 소비에 딱 맞는 스티커를 붙여 보세요.</p>
     <div class="sticker-grid" id="stickerGrid"></div>
     <button class="btn soft block tiny" type="button" id="stickerClear">스티커 없이 저장</button>
+  </div>
+</div>
+
+<!-- 카드 등록 시트 -->
+<div class="sheet-wrap" id="cardSheet" hidden>
+  <div class="sheet-back" id="cardBack"></div>
+  <div class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="cardSheetTitle">
+    <button class="sheet-x" type="button" id="cardClose" aria-label="닫기">✕</button>
+    <span class="sheet-badge">MY CARD</span>
+    <h3 id="cardSheetTitle">카드 등록</h3>
+    <p class="sheet-sub">정기결제·고정비를 이 카드에 묶으면 매달 알아서 기입돼요.</p>
+    <form id="cardForm" class="card-form" autocomplete="off">
+      <div class="seg card-type-seg" id="cardTypeSeg" role="group" aria-label="카드 종류">
+        <button class="on" type="button" data-ctype="credit">💳 신용카드</button>
+        <button type="button" data-ctype="check">🏧 체크카드</button>
+      </div>
+      <div class="form-grid">
+        <label class="fld"><span>카드사</span><select id="cardCompany"></select></label>
+        <label class="fld"><span>카드 별칭</span><input id="cardAlias" type="text" placeholder="예: 주력 신한카드" maxlength="24" /></label>
+        <label class="fld hidden" id="cardCompanyEtcWrap"><span>카드사 직접 입력</span><input id="cardCompanyEtc" type="text" placeholder="예: 씨티카드" maxlength="20" /></label>
+        <label class="fld"><span>카드 끝 4자리 <i class="fld-note">선택</i></span><input id="cardLast4" type="text" inputmode="numeric" placeholder="1234" maxlength="4" /></label>
+      </div>
+      <label class="card-primary-row"><input type="checkbox" id="cardPrimary" /> <span>주 결제 카드로 지정 (수동 입력의 기본 카드)</span></label>
+      <div class="rule-builder">
+        <div class="rb-head"><b>정기 자동 기입 항목</b><span id="ruleCount">0개</span></div>
+        <div id="ruleList" class="rule-list"></div>
+        <div class="rb-add">
+          <select id="rulePreset" aria-label="정기 항목 프리셋"></select>
+          <button class="btn soft tiny" type="button" id="ruleAdd">+ 추가</button>
+        </div>
+        <div class="rb-custom">
+          <input id="ruleName" type="text" placeholder="직접 입력 (예: 정수기 렌탈)" maxlength="24" />
+          <input id="ruleAmount" type="text" inputmode="numeric" placeholder="금액" maxlength="12" />
+          <select id="ruleDay" aria-label="매월 며칠"></select>
+          <button class="btn soft tiny" type="button" id="ruleAddCustom">추가</button>
+        </div>
+        <p class="fine">지정한 날이 지나면 앱을 열 때 이번 달 지출로 자동 기입돼요. 같은 달에 두 번 들어가지 않습니다.</p>
+      </div>
+      <div class="edit-actions">
+        <button class="btn soft" type="button" id="cardCancel">취소</button>
+        <button class="btn" type="submit" id="cardSave">카드 저장</button>
+      </div>
+      <p class="fine web-limit">웹 버전에서는 등록 카드의 정기결제·고정비 자동 기입과 결제 문자 자동 매칭을 지원하며, 추후 안드로이드 앱(플레이스토어) 출시 시 카드 결제 알림 실시간 자동 기입까지 연동 가능합니다.</p>
+    </form>
   </div>
 </div>
 

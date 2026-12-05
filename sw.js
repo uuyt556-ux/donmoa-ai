@@ -1,8 +1,8 @@
 /* 돈모아 AI DonMoa AI — Service Worker
-   v1.0.0: HTML·JS·CSS 는 항상 네트워크 우선(실패·타임아웃 시 캐시).
+   v1.1.0: HTML·JS·CSS 는 항상 네트워크 우선(실패·타임아웃 시 캐시).
    앱을 새로 올렸을 때 폰 브라우저가 옛 app.js 를 계속 쓰는 문제를 막는다.
    Gemini API 등 외부 요청은 건드리지 않는다. */
-var CACHE = 'donmoa-v1.0.0';
+var CACHE = 'donmoa-v1.1.0';
 var NET_TIMEOUT = 6000;
 var SHELL = [
   './',

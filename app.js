@@ -6,13 +6,14 @@
   'use strict';
 
   var ENG = window.CBEngine;
-  var APP = { name: '돈모아 AI', en: 'DonMoa AI', version: '1.0.0', contact: 'uuyt556@gmail.com', repo: 'donmoa-ai' };
+  var APP = { name: '돈모아 AI', en: 'DonMoa AI', version: '1.1.0', contact: 'uuyt556@gmail.com', repo: 'donmoa-ai' };
 
   var FREE_SCAN_PER_DAY = 3;
   var KEYS = {
     expenses: 'donmoa.expenses',
     fixed: 'donmoa.fixed',
     savings: 'donmoa.savings',
+    cards: 'donmoa.cards',
     pass: 'donmoa.pass',
     quota: 'donmoa.quota',
     used: 'donmoa.usedCodes',
@@ -113,6 +114,7 @@
     expenses: get(KEYS.expenses, []) || [],
     fixed: get(KEYS.fixed, null),
     savings: get(KEYS.savings, []) || [],
+    cards: get(KEYS.cards, []) || [],
     pass: null,
     apiKey: get(KEYS.apiKey, '') || '',
     quota: { date: todayKey(), count: 0 },
@@ -424,14 +426,14 @@
       if (!addSaving(sv)) return;
       toast('절약 기록 완료! ' + won(amount) + '원 아꼈어요 🌱');
     } else {
-      var rec = {
+      var rec = assign({
         id: newId('e'), date: date, merchant: title, amount: amount,
         category: state.qCategory || 'etc', items: [], source: 'manual',
         waste: 0, note: '', sticker: state.qSticker || '', photo: state.qPhoto || '',
         createdAt: new Date().toISOString()
-      };
+      }, cardFields($('#qCard') ? $('#qCard').value : ''));
       if (!addExpense(rec)) return;
-      toast('지출 기록 완료 · ' + won(amount) + '원');
+      toast('지출 기록 완료 · ' + won(amount) + '원' + (rec.cardId ? ' · ' + ENG.cardBadge(findCard(rec.cardId)) : ''));
     }
     resetQuickForm();
     renderHome();
@@ -456,6 +458,7 @@
     $$('#entryType button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-type') === t); });
     $('#qCats').classList.toggle('hidden', t === 'saving');
     $('#qSubmit').textContent = t === 'saving' ? '절약 기록' : '지출 추가';
+    if ($('#qCardWrap')) $('#qCardWrap').classList.toggle('hidden', t === 'saving' || !state.cards.length);
     $('#qMerchant').placeholder = t === 'saving'
       ? '무엇을 아꼈나요? (예: 커피 대신 집에서)'
       : '어디에 썼나요? (예: 스타벅스 강남점)';
@@ -549,6 +552,7 @@
     renderGroupTable(s);
     renderRecent(s);
     renderDiary(s);
+    renderHomeCards();
     renderFilters();
     $('#qDate').value = $('#qDate').value || todayKey();
   }
@@ -636,7 +640,7 @@
     var waste = e.waste > 0 ? '<span class="waste-mark">낭비 ' + won(e.waste) + '</span>' : '';
     return '<button class="exp" type="button" data-exp="' + e.id + '" data-kind="expense">' +
       '<span class="exp-ic" style="background:' + (cat.group ? ENG.groupInfo(cat.group).soft : '#eef4f0') + '">' + icon + '</span>' +
-      '<span class="exp-meta"><b>' + esc(e.merchant) + '</b><span><i class="cat-dot" style="background:' + cat.color + '"></i>' + esc(cat.name) + ' · ' + dayLabel(e.date) + waste + '</span></span>' +
+      '<span class="exp-meta"><b>' + esc(e.merchant) + '</b><span><i class="cat-dot" style="background:' + cat.color + '"></i>' + esc(cat.name) + ' · ' + dayLabel(e.date) + cardTagOf(e) + waste + '</span></span>' +
       (st ? miniSticker(st) : '') +
       '<span class="exp-amt">-' + won(e.amount) + '원</span></button>';
   }
@@ -750,12 +754,15 @@
       '<div class="edit-cats chip-row">' + ENG.CATS.map(function (c) {
         return '<button class="chip' + (rec.category === c.id ? ' on' : '') + '" type="button" data-ecat="' + c.id + '"><span class="dot" style="background:' + c.color + '"></span>' + c.emoji + ' ' + c.name + '</button>';
       }).join('') + '</div>';
+    var cardSel = kind === 'saving' ? '' :
+      '<label><span>결제 카드</span><select id="editCard">' + cardOptionsHTML(rec.cardId || '', '카드 없음') + '</select></label>';
     $('#editBody').innerHTML =
       '<div class="edit-form">' +
       '<label><span>' + (kind === 'saving' ? '무엇을 아꼈나요' : '사용처') + '</span><input id="editTitleInput" type="text" maxlength="40" value="' + esc(title) + '" /></label>' +
       '<div class="row2"><label><span>금액</span><input id="editAmount" type="text" inputmode="numeric" value="' + won(rec.amount) + '" /></label>' +
       '<label><span>날짜</span><input id="editDate" type="date" value="' + esc(rec.date) + '" /></label></div>' +
       cats +
+      cardSel +
       '<div><span style="display:block;font-size:10.5px;font-weight:800;color:#456257;margin-bottom:4px">사진</span>' +
       '<div class="edit-tools"><button class="attach-btn" type="button" id="editPhotoBtn">📷 사진 첨부</button>' +
       '<div class="thumb' + (rec.photo ? '' : ' hidden') + '" id="editPhotoBox" style="width:44px;height:44px">' + (rec.photo ? '<img src="' + rec.photo + '" alt="첨부 사진" />' : '') + '</div>' +
@@ -797,7 +804,15 @@
     next.amount = amount; next.date = date; next.note = note;
     next.sticker = state.editSticker; next.photo = state.editPhoto;
     if (kind === 'saving') next.title = title;
-    else { next.merchant = title; next.category = state.editCategory; }
+    else {
+      next.merchant = title;
+      next.category = state.editCategory;
+      var cf = cardFields($('#editCard') ? $('#editCard').value : '');
+      next.cardId = cf.cardId || '';
+      next.cardName = cf.cardName || '';
+      next.cardType = cf.cardType || '';
+      next.cardCompany = cf.cardCompany || '';
+    }
     var arr = kind === 'saving' ? state.savings.slice() : state.expenses.slice();
     for (var i = 0; i < arr.length; i++) if (arr[i].id === id) arr[i] = next;
     var key = kind === 'saving' ? KEYS.savings : KEYS.expenses;
@@ -820,10 +835,313 @@
     renderAll();
   }
 
+  /* ───────── 내 카드 (신용·체크) ───────── */
+  function assign(a, b) {
+    if (b) for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) a[k] = b[k];
+    return a;
+  }
+  function findCard(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.cards.length; i++) if (state.cards[i].id === id) return state.cards[i];
+    return null;
+  }
+  function primaryCard() {
+    var p = state.cards.filter(function (c) { return c.primary && c.active !== false; })[0];
+    if (p) return p;
+    var act = state.cards.filter(function (c) { return c.active !== false; });
+    return act[0] || state.cards[0] || null;
+  }
+  var PENCIL_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
+
+  function cardFields(cardId) {
+    var c = findCard(cardId);
+    if (!c) return {};
+    return { cardId: c.id, cardName: c.alias || '', cardType: c.type || 'credit', cardCompany: ENG.cardCompanyInfo(c.company).name };
+  }
+  function cardOptionsHTML(selectedId, noneLabel) {
+    var out = '<option value="">' + esc(noneLabel || '카드 없음') + '</option>';
+    state.cards.forEach(function (c) {
+      out += '<option value="' + c.id + '"' + (c.id === selectedId ? ' selected' : '') + '>' + esc(ENG.cardBadge(c) + (c.last4 ? ' ' + c.last4 : '')) + '</option>';
+    });
+    return out;
+  }
+  function cardTagOf(rec) {
+    if (!rec || !rec.cardId) return '';
+    var card = findCard(rec.cardId);
+    var label = card ? ENG.cardBadge(card) : (ENG.cardTypeLabel(rec.cardType) + '·' + (rec.cardCompany || '카드'));
+    var cls = rec.cardType === 'check' ? ' check' : '';
+    return '<span class="cd-tag' + cls + '">' + esc(label) + '</span>';
+  }
+  function syncQuickCardSelect() {
+    var sel = $('#qCard');
+    if (!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = cardOptionsHTML(cur);
+    var ids = state.cards.map(function (c) { return c.id; });
+    if (ids.indexOf(cur) === -1) {
+      var p = primaryCard();
+      sel.value = p ? p.id : '';
+    }
+    var wrap = $('#qCardWrap');
+    if (wrap) wrap.classList.toggle('hidden', !state.cards.length || state.qType === 'saving');
+  }
+
+  function renderHomeCards() {
+    var box = $('#homeCardList');
+    if (!box) return;
+    var mk = ENG.monthKey(new Date());
+    var sums = ENG.cardMonthTotals(state.cards, state.expenses, mk);
+    if (!state.cards.length) {
+      box.innerHTML = '<div class="hc-empty"><span class="hc-em">💳</span><div><b>카드를 등록하면 카드별 사용액이 보여요</b><small>정기결제 자동 기입 + 결제 문자 자동 매칭</small></div></div>' +
+        '<div class="hc-btns"><button class="btn tiny" type="button" id="hcAdd">카드 등록</button><button class="btn soft tiny" type="button" id="hcDemo">예시 가계부·카드 채우기</button></div>';
+      $('#hcAdd').addEventListener('click', function () { openCardSheet(null); });
+      $('#hcDemo').addEventListener('click', fillDemo);
+      return;
+    }
+    box.innerHTML = state.cards.map(function (c) {
+      var amount = sums.total[c.id] || 0;
+      var rules = (c.rules || []).length;
+      var info = ENG.cardCompanyInfo(c.company);
+      return '<button class="hc-item' + (c.active === false ? ' off' : '') + '" type="button" data-gocard="' + c.id + '">' +
+        '<span class="hc-brand" style="--c:' + info.color + '">' + esc(info.short) + '</span>' +
+        '<span class="hc-meta"><b>' + esc(c.alias || info.name) + (c.primary ? ' <i class="hc-primary">주력</i>' : '') + '</b>' +
+        '<span>' + cardTagOf({ cardId: c.id, cardType: c.type, cardCompany: info.name }) + ' 자동 ' + rules + '건</span></span>' +
+        '<span class="hc-amt">' + won(amount) + '<small>원</small></span></button>';
+    }).join('');
+    $$('[data-gocard]', box).forEach(function (b) {
+      b.addEventListener('click', function () { setTab('fixed'); setTimeout(function () { scrollToManage(); }, 130); });
+    });
+  }
+
+  function scrollToManage() {
+    var el = $('#cardManage');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderCardsManage() {
+    var box = $('#cardList');
+    if (!box) return;
+    var mk = ENG.monthKey(new Date());
+    var sums = ENG.cardMonthTotals(state.cards, state.expenses, mk);
+    var filled = {};
+    state.expenses.forEach(function (e) { if (e.autoKey) filled[e.autoKey] = true; });
+    $('#cardCount').textContent = state.cards.length + '개';
+    var total = 0, count = 0, rules = 0;
+    state.cards.forEach(function (c) { total += sums.total[c.id] || 0; count += sums.count[c.id] || 0; rules += (c.rules || []).length; });
+    $('#cardSum').innerHTML = state.cards.length
+      ? '<div><span>이번 달 카드 사용</span><b>' + won(total) + '원</b></div>' +
+        '<div><span>결제 건수</span><b>' + count + '건</b></div>' +
+        '<div><span>자동 기입 규칙</span><b>' + rules + '개</b></div>'
+      : '<div class="card-sum-empty">카드를 등록하면 카드별 사용액·자동 기입 현황이 여기 모여요.</div>';
+
+    box.innerHTML = state.cards.map(function (c) {
+      var info = ENG.cardCompanyInfo(c.company);
+      var amount = sums.total[c.id] || 0;
+      var list = c.rules || [];
+      var ruleHtml = list.length ? list.map(function (r) {
+        var done = filled[ENG.ruleKey(c.id, r.id, mk)];
+        return '<span class="rl-chip' + (done ? ' done' : '') + '">' + esc(r.name) + ' · ' + r.day + '일 · ' + won(r.amount) + '원' + (done ? ' <i>기입됨</i>' : '') + '</span>';
+      }).join('') : '<span class="rl-chip empty">연결된 자동 기입 항목이 없어요</span>';
+      return '<div class="cd-row' + (c.active === false ? ' off' : '') + '" data-card="' + c.id + '">' +
+        '<div class="cd-top">' +
+        '<span class="cd-brand" style="--c:' + info.color + '">' + esc(info.short) + '</span>' +
+        '<span class="cd-meta"><b>' + esc(c.alias || info.name) + ' <span class="cd-tag' + (c.type === 'check' ? ' check' : '') + '">' + esc(ENG.cardBadge(c)) + '</span>' + (c.primary ? ' <i class="hc-primary">주력</i>' : '') + '</b>' +
+        '<span>' + esc(info.name) + (c.last4 ? ' · 끝 ' + esc(c.last4) : '') + ' · 자동 ' + list.length + '건</span></span>' +
+        '<span class="cd-sum">' + won(amount) + '<small>원</small></span>' +
+        '<span class="cd-tools"><button class="fx-toggle' + (c.active !== false ? ' on' : '') + '" type="button" data-cdtoggle="' + c.id + '" aria-label="자동 기입 켜기·끄기"></button>' +
+        '<button class="cd-edit" type="button" data-cdedit="' + c.id + '" aria-label="카드 수정">' + PENCIL_SVG + '</button>' +
+        '<button class="fx-del" type="button" data-cddel="' + c.id + '" aria-label="카드 삭제">✕</button></span></div>' +
+        '<div class="cd-rules">' + ruleHtml + '</div>' +
+        (list.length ? '<button class="cd-fill" type="button" data-cdfill="' + c.id + '">지금 이번 달분 자동 기입 테스트</button>' : '') +
+        '</div>';
+    }).join('');
+    $('#cardEmpty').hidden = state.cards.length > 0;
+
+    $$('[data-cdtoggle]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cdtoggle');
+        var c = findCard(id);
+        if (!c) return;
+        state.cards = state.cards.map(function (x) {
+          if (x.id !== id) return x;
+          var n = JSON.parse(JSON.stringify(x));
+          n.active = x.active === false;
+          return n;
+        });
+        saveData(KEYS.cards, state.cards);
+        toast((c.active === false ? '자동 기입을 다시 켰어요' : '자동 기입을 잠시 꺼 뒀어요'));
+        renderCardsManage(); renderHomeCards();
+      });
+    });
+    $$('[data-cdedit]', box).forEach(function (b) {
+      b.addEventListener('click', function () { openCardSheet(b.getAttribute('data-cdedit')); });
+    });
+    $$('[data-cddel]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cddel');
+        var c = findCard(id);
+        if (!c) return;
+        if (!confirmDialog('"' + (c.alias || c.companyName) + '" 카드를 삭제할까요?\n이 카드로 기록한 지출은 그대로 남고, 자동 기입만 멈춰요.')) return;
+        state.cards = state.cards.filter(function (x) { return x.id !== id; });
+        saveData(KEYS.cards, state.cards);
+        toast('카드를 삭제했어요');
+        renderAll();
+      });
+    });
+    $$('[data-cdfill]', box).forEach(function (b) {
+      b.addEventListener('click', function () { autoFillCards({ cardId: b.getAttribute('data-cdfill'), force: true, verbose: true }); });
+    });
+  }
+
+  /* 이번 달 자동 기입 — 중복 키(cardId+ruleId+YYYY-MM)로 한 달에 한 번만 */
+  function autoFillCards(opts) {
+    opts = opts || {};
+    var now = new Date();
+    var mk = ENG.monthKey(now);
+    var cards = opts.cardId ? state.cards.filter(function (c) { return c.id === opts.cardId; }) : state.cards;
+    var due = ENG.dueCardRules(cards, state.expenses, mk, now.getDate(), !!opts.force);
+    if (!due.length) {
+      if (opts.verbose) toast('이번 달 자동 기입할 항목이 없어요');
+      return 0;
+    }
+    var added = due.map(function (d) { return ENG.cardFillExpense(d.card, d.rule, mk); });
+    var list = added.concat(state.expenses);
+    if (!saveData(KEYS.expenses, list)) return 0;
+    state.expenses = list;
+    renderHome();
+    renderFixed();
+    renderReportIfVisible();
+    renderSettingsData();
+    if (!opts.silent) toast('💳 등록 카드 자동 기입 ' + added.length + '건 완료');
+    return added.length;
+  }
+
+  /* 카드 등록·수정 시트 */
+  var cardDraft = null;
+  function syncCardTypeSeg() {
+    $$('#cardTypeSeg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-ctype') === (cardDraft.type || 'credit')); });
+  }
+  function renderRuleList() {
+    var box = $('#ruleList');
+    if (!box) return;
+    var rules = cardDraft.rules || [];
+    $('#ruleCount').textContent = rules.length + '개';
+    if (!rules.length) {
+      box.innerHTML = '<div class="rl-empty">아직 없어요. 통신비·넷플릭스처럼 매달 나가는 항목을 추가해 보세요.</div>';
+      return;
+    }
+    box.innerHTML = rules.map(function (r, i) {
+      return '<div class="rl-row"><span class="rl-meta"><b>' + esc(r.name) + '</b><span>매월 ' + r.day + '일 · ' + won(r.amount) + '원</span></span>' +
+        '<button class="rl-del" type="button" data-rldel="' + i + '" aria-label="항목 삭제">✕</button></div>';
+    }).join('');
+    $$('[data-rldel]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        cardDraft.rules.splice(Number(b.getAttribute('data-rldel')), 1);
+        renderRuleList();
+      });
+    });
+  }
+  function openCardSheet(id) {
+    var card = id ? findCard(id) : null;
+    cardDraft = card ? JSON.parse(JSON.stringify(card))
+      : { id: '', type: 'credit', company: '', companyName: '', alias: '', last4: '', primary: !state.cards.length, active: true, rules: [] };
+    if (!cardDraft.rules) cardDraft.rules = [];
+    $('#cardSheetTitle').textContent = card ? '카드 수정' : '카드 등록';
+    $('#cardSave').textContent = card ? '수정 저장' : '카드 저장';
+    $('#cardCompany').innerHTML = '<option value="">카드사 선택</option>' + ENG.CARD_COMPANIES.map(function (c) {
+      return '<option value="' + c.id + '">' + esc(c.name) + '</option>';
+    }).join('');
+    $('#cardCompany').value = cardDraft.company || '';
+    $('#cardAlias').value = cardDraft.alias || '';
+    $('#cardLast4').value = cardDraft.last4 || '';
+    $('#cardPrimary').checked = !!cardDraft.primary;
+    $('#cardCompanyEtc').value = cardDraft.company === 'etc' ? (cardDraft.companyName || '') : '';
+    $('#cardCompanyEtcWrap').classList.toggle('hidden', cardDraft.company !== 'etc');
+    $('#rulePreset').innerHTML = '<option value="">프리셋 선택</option>' + ENG.CARD_RULE_PRESETS.map(function (p) {
+      return '<option value="' + p.key + '">' + p.emoji + ' ' + esc(p.name) + ' · ' + won(p.amount) + '원</option>';
+    }).join('');
+    var days = '';
+    for (var d = 1; d <= 31; d++) days += '<option value="' + d + '">매월 ' + d + '일</option>';
+    $('#ruleDay').innerHTML = days;
+    $('#ruleDay').value = String(new Date().getDate());
+    $('#ruleName').value = '';
+    $('#ruleAmount').value = '';
+    $('#rulePreset').value = '';
+    syncCardTypeSeg();
+    renderRuleList();
+    openSheet($('#cardSheet'));
+  }
+  function addRuleFromPreset() {
+    var key = $('#rulePreset').value;
+    if (!key) { toast('프리셋을 먼저 선택해 주세요'); return; }
+    var p = ENG.CARD_RULE_MAP[key];
+    if (!p) return;
+    if (cardDraft.rules.some(function (r) { return r.name === p.name; })) { toast('이미 추가한 항목이에요'); return; }
+    cardDraft.rules.push({
+      id: 'cr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+      name: p.name, amount: p.amount, day: p.day, category: p.category, preset: p.key
+    });
+    $('#rulePreset').value = '';
+    renderRuleList();
+  }
+  function addRuleCustom() {
+    var name = ($('#ruleName').value || '').trim();
+    var amount = Number(String($('#ruleAmount').value || '').replace(/[^0-9]/g, ''));
+    var day = Number($('#ruleDay').value) || 1;
+    if (!name) { toast('항목 이름을 적어 주세요'); $('#ruleName').focus(); return; }
+    if (!amount) { toast('금액을 넣어 주세요'); $('#ruleAmount').focus(); return; }
+    cardDraft.rules.push({
+      id: 'cr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+      name: name, amount: amount, day: day, category: ENG.guessCategory(name), preset: ''
+    });
+    $('#ruleName').value = '';
+    $('#ruleAmount').value = '';
+    renderRuleList();
+  }
+  function saveCardForm(e) {
+    if (e) e.preventDefault();
+    var company = $('#cardCompany').value;
+    var etcName = ($('#cardCompanyEtc').value || '').trim();
+    if (!company) { toast('카드사를 선택해 주세요'); $('#cardCompany').focus(); return; }
+    if (company === 'etc' && !etcName) { toast('카드사 이름을 적어 주세요'); $('#cardCompanyEtc').focus(); return; }
+    var last4 = ($('#cardLast4').value || '').replace(/[^0-9]/g, '');
+    if (last4 && last4.length !== 4) { toast('카드 끝 4자리를 4자리로 넣어 주세요', true); return; }
+    var info = ENG.cardCompanyInfo(company);
+    var alias = ($('#cardAlias').value || '').trim() || (company === 'etc' ? etcName : info.name);
+    var isNew = !cardDraft.id;
+    var card = {
+      id: cardDraft.id || newId('card'),
+      type: cardDraft.type === 'check' ? 'check' : 'credit',
+      company: company,
+      companyName: company === 'etc' ? etcName : info.name,
+      alias: alias, last4: last4,
+      primary: $('#cardPrimary').checked,
+      active: cardDraft.id ? (cardDraft.active !== false) : true,
+      rules: (cardDraft.rules || []).slice(),
+      createdAt: cardDraft.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    var list = state.cards.slice();
+    var idx = -1;
+    list.forEach(function (c, i) { if (c.id === card.id) idx = i; });
+    if (idx === -1) list.push(card); else list[idx] = card;
+    if (card.primary) {
+      list = list.map(function (c) { return c.id === card.id ? c : assign(JSON.parse(JSON.stringify(c)), { primary: false }); });
+    }
+    state.cards = list;
+    if (!saveData(KEYS.cards, state.cards)) return;
+    closeSheet($('#cardSheet'));
+    var added = autoFillCards({ cardId: card.id, silent: true });
+    toast((isNew ? '카드를 등록했어요' : '카드를 수정했어요') + (added ? ' · 이번 달 ' + added + '건 자동 기입' : '') + ' 💳');
+    syncQuickCardSelect();
+    renderAll();
+  }
+
   /* ───────── 고정비 ───────── */
   function renderFixed() {
     var diag = ENG.diagnose(state.fixed);
     var monthly = ENG.fixedMonthlyTotal(state.fixed);
+    renderCardsManage();
     $('#fixedTotal').textContent = won(monthly) + '원';
     $('#fixedYear').textContent = '연 ' + won(monthly * 12) + '원';
     $('#subScore').textContent = state.fixed.length ? diag.score : '—';
@@ -1152,6 +1470,7 @@
     $('#dataExpenses').textContent = state.expenses.length + '건';
     $('#dataFixed').textContent = state.fixed.length + '개';
     $('#dataSavings').textContent = state.savings.length + '건';
+    if ($('#dataCards')) $('#dataCards').textContent = state.cards.length + '개';
     $('#dataSize').textContent = storageKB() + 'KB';
     $('#appVersion').textContent = 'v' + APP.version;
   }
@@ -1573,6 +1892,8 @@
       (rec.waste ? '<div class="sim-banner">🩹 이 영수증에서 <b>' + won(rec.waste) + '원</b>이 낭비로 보여요. 리포트에 반영됩니다.</div>' : '') +
       '<div class="result-cat">분류 <b>' + ENG.catOf(rec.category).emoji + ' ' + ENG.catOf(rec.category).name + '</b>' +
       (rec.confidence ? '<span class="src-badge" style="margin-left:auto">신뢰도 ' + ({ high: '높음', medium: '보통', low: '낮음' }[rec.confidence] || '보통') + '</span>' : '') + '</div>' +
+      (state.cards.length ? '<div class="result-card"><span>💳 결제 카드</span><select id="scanCard" aria-label="결제 카드">' +
+        cardOptionsHTML(rec.cardId || (primaryCard() ? primaryCard().id : ''), '카드 없음') + '</select></div>' : '') +
       '<div class="result-actions"><button class="btn soft" type="button" id="scanCancel">취소</button><button class="btn" type="button" id="scanAdd">지출에 추가</button></div>';
     $('#scanCancel').addEventListener('click', function () {
       state.scanDraft = null;
@@ -1582,6 +1903,7 @@
       var rec2 = state.scanDraft;
       if (!rec2) return;
       rec2.sticker = rec2.waste > 0 ? 'reflect' : '';
+      assign(rec2, cardFields($('#scanCard') ? $('#scanCard').value : ''));
       if (!addExpense(rec2)) return;
       state.scanDraft = null;
       $('#scanResultCard').classList.add('hidden');
@@ -1631,33 +1953,44 @@
       box.innerHTML = '<div class="parsed"><div class="parsed-h">읽은 지출 <span>0건</span></div><div class="list-empty">금액이 들어간 결제 문자를 찾지 못했어요. 한 줄에 한 건씩 넣어 주세요.</div></div>';
       return;
     }
-    box.innerHTML = '<div class="parsed"><div class="parsed-h">읽은 지출 <span>' + rows.length + '건 · 합계 ' + won(rows.reduce(function (a, r) { return a + r.amount; }, 0)) + '원</span></div>' +
+    rows.forEach(function (r) { r.matchedCard = ENG.matchCard(r.cardHint, state.cards); });
+    var matchedCount = rows.filter(function (r) { return r.matchedCard; }).length;
+    box.innerHTML = '<div class="parsed"><div class="parsed-h">읽은 지출 <span>' + rows.length + '건 · 합계 ' + won(rows.reduce(function (a, r) { return a + r.amount; }, 0)) + '원' +
+      (state.cards.length ? ' · 카드 매칭 ' + matchedCount + '건' : '') + '</span></div>' +
       rows.map(function (r, i) {
         var c = ENG.catOf(r.category);
-        return '<label class="parsed-row"><input type="checkbox" checked data-sms-row="' + i + '" />' +
-          '<span class="p-meta"><b>' + esc(r.merchant) + '</b><span>' + dayLabel(r.date) + ' · ' + c.emoji + ' ' + c.name + '</span></span>' +
-          '<span class="p-amt">' + won(r.amount) + '원</span></label>';
+        var cardLine = '';
+        if (state.cards.length) {
+          cardLine = '<span class="p-card"><select class="p-card-sel" data-sms-card="' + i + '" aria-label="결제 카드">' +
+            cardOptionsHTML(r.matchedCard ? r.matchedCard.id : '', '카드 미등록') + '</select>' +
+            (r.matchedCard ? '<i class="p-card-auto">🤖 자동 매칭</i>' : '<i class="p-card-none">직접 고르기</i>') + '</span>';
+        }
+        return '<div class="parsed-row"><input type="checkbox" checked data-sms-row="' + i + '" />' +
+          '<span class="p-meta"><b>' + esc(r.merchant) + '</b><span>' + dayLabel(r.date) + ' · ' + c.emoji + ' ' + c.name + '</span>' + cardLine + '</span>' +
+          '<span class="p-amt">' + won(r.amount) + '원</span></div>';
       }).join('') +
       '<div class="parsed-foot"><button class="btn soft tiny" type="button" id="smsClear">지우기</button><button class="btn" type="button" id="smsAdd">선택한 지출 추가</button></div></div>';
     $('#smsClear').addEventListener('click', function () { $('#smsInput').value = ''; box.innerHTML = ''; });
     $('#smsAdd').addEventListener('click', function () {
-      var picked = [];
-      $$('[data-sms-row]', box).forEach(function (cb) {
-        if (cb.checked) picked.push(rows[Number(cb.getAttribute('data-sms-row'))]);
-      });
-      if (!picked.length) { toast('추가할 지출을 선택해 주세요'); return; }
-      var added = 0;
-      picked.forEach(function (r) {
-        if (addExpense({
+      var added = 0, withCard = 0;
+      rows.forEach(function (r, i) {
+        var cb = box.querySelector('[data-sms-row="' + i + '"]');
+        if (!cb || !cb.checked) return;
+        var sel = box.querySelector('[data-sms-card="' + i + '"]');
+        var cardId = sel ? sel.value : (r.matchedCard ? r.matchedCard.id : '');
+        var rec = assign({
           id: newId('e'), date: r.date, merchant: r.merchant, amount: r.amount, category: r.category,
           items: [], source: 'sms', waste: 0, note: r.note || '', sticker: '', photo: '', createdAt: new Date().toISOString()
-        })) added++;
+        }, cardFields(cardId));
+        if (addExpense(rec)) { added++; if (rec.cardId) withCard++; }
       });
       if (added) {
-        toast(added + '건을 지출에 추가했어요');
+        toast(added + '건을 지출에 추가했어요' + (withCard ? ' · 카드 ' + withCard + '건 연결' : ''));
         $('#smsInput').value = '';
         box.innerHTML = '';
         renderHome(); renderReportIfVisible(); renderSettingsData();
+      } else {
+        toast('추가할 지출을 선택해 주세요');
       }
     });
   }
@@ -1697,7 +2030,7 @@
   function backupJson() {
     var data = {
       app: APP.name, version: APP.version, exportedAt: new Date().toISOString(),
-      expenses: state.expenses, fixed: state.fixed, savings: state.savings, rates: state.rates
+      expenses: state.expenses, fixed: state.fixed, savings: state.savings, cards: state.cards, rates: state.rates
     };
     download('돈모아AI_백업_' + todayKey() + '.json', JSON.stringify(data, null, 2), 'application/json');
     toast('백업 파일을 저장했어요');
@@ -1713,9 +2046,10 @@
         state.expenses = Array.isArray(data.expenses) ? data.expenses : [];
         state.fixed = Array.isArray(data.fixed) ? data.fixed : [];
         state.savings = Array.isArray(data.savings) ? data.savings : [];
+        if (Array.isArray(data.cards)) state.cards = data.cards;
         if (data.rates) state.rates = data.rates;
         set(KEYS.expenses, state.expenses); set(KEYS.fixed, state.fixed);
-        set(KEYS.savings, state.savings); set(KEYS.rates, state.rates);
+        set(KEYS.savings, state.savings); set(KEYS.cards, state.cards); set(KEYS.rates, state.rates);
         renderAll();
         toast('복원 완료 · 지출 ' + state.expenses.length + '건');
       } catch (e) {
@@ -1725,9 +2059,9 @@
     fr.readAsText(file);
   }
   function resetAll() {
-    if (!confirmDialog('모든 지출·고정비·절약 기록을 삭제할까요? 되돌릴 수 없어요.\n(이용권과 API 키는 유지됩니다)')) return;
-    state.expenses = []; state.fixed = []; state.savings = [];
-    set(KEYS.expenses, []); set(KEYS.fixed, []); set(KEYS.savings, []);
+    if (!confirmDialog('모든 지출·고정비·절약 기록과 등록 카드를 삭제할까요? 되돌릴 수 없어요.\n(이용권과 API 키는 유지됩니다)')) return;
+    state.expenses = []; state.fixed = []; state.savings = []; state.cards = [];
+    set(KEYS.expenses, []); set(KEYS.fixed, []); set(KEYS.savings, []); set(KEYS.cards, []);
     renderAll();
     toast('전체 기록을 삭제했어요');
   }
@@ -1738,9 +2072,12 @@
     state.expenses = state.expenses.concat(ENG.demoExpenses());
     state.fixed = state.fixed.concat(ENG.demoFixed());
     state.savings = state.savings.concat(ENG.demoSavings());
-    set(KEYS.expenses, state.expenses); set(KEYS.fixed, state.fixed); set(KEYS.savings, state.savings);
+    var addCards = ENG.demoCards().filter(function (c) { return !state.cards.some(function (x) { return x.id === c.id; }); });
+    if (addCards.length) state.cards = state.cards.concat(addCards);
+    set(KEYS.expenses, state.expenses); set(KEYS.fixed, state.fixed); set(KEYS.savings, state.savings); set(KEYS.cards, state.cards);
     renderAll();
-    toast('예시 데이터로 채웠어요. 마음껏 눌러 보세요!');
+    syncQuickCardSelect();
+    toast('예시 데이터로 채웠어요. 신용·체크카드 예시도 함께 들어갔어요!');
   }
 
   function renderAll() {
@@ -1750,6 +2087,7 @@
     renderSettingsData();
     syncPassUI();
     renderPlans();
+    syncQuickCardSelect();
   }
 
   /* ───────── 스플래시 ───────── */
@@ -1786,6 +2124,37 @@
     $('#qaSms').addEventListener('click', function () { setTab('scan'); setTimeout(function () { $('#smsInput').focus(); $('#smsCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); });
     $('#passPill').addEventListener('click', function () { if (isPremium()) setTab('settings'); else openPaywall(''); });
     $('#fillDemo').addEventListener('click', fillDemo);
+    $('#openCards').addEventListener('click', function () {
+      setTab('fixed');
+      setTimeout(scrollToManage, 140);
+    });
+    $('#addCard').addEventListener('click', function () { openCardSheet(null); });
+
+    /* 카드 등록 시트 */
+    $('#cardBack').addEventListener('click', function () { closeSheet($('#cardSheet')); });
+    $('#cardClose').addEventListener('click', function () { closeSheet($('#cardSheet')); });
+    $('#cardCancel').addEventListener('click', function () { closeSheet($('#cardSheet')); });
+    $('#cardForm').addEventListener('submit', saveCardForm);
+    $('#cardTypeSeg').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ctype]');
+      if (!b || !cardDraft) return;
+      cardDraft.type = b.getAttribute('data-ctype');
+      syncCardTypeSeg();
+    });
+    $('#cardCompany').addEventListener('change', function () {
+      if (!cardDraft) return;
+      cardDraft.company = $('#cardCompany').value;
+      $('#cardCompanyEtcWrap').classList.toggle('hidden', cardDraft.company !== 'etc');
+      if (!$('#cardAlias').value && cardDraft.company && cardDraft.company !== 'etc') {
+        $('#cardAlias').value = ENG.cardCompanyInfo(cardDraft.company).name;
+      }
+    });
+    $('#ruleAdd').addEventListener('click', addRuleFromPreset);
+    $('#ruleAddCustom').addEventListener('click', addRuleCustom);
+    $('#ruleAmount').addEventListener('input', function () {
+      var v = String(this.value || '').replace(/[^0-9]/g, '');
+      this.value = v ? Number(v).toLocaleString('ko-KR') : '';
+    });
 
     $('#entryType').addEventListener('click', function (e) {
       var b = e.target.closest('[data-type]');
@@ -1880,7 +2249,7 @@
     $('#editBack').addEventListener('click', function () { closeSheet($('#editSheet')); });
     $('#editClose').addEventListener('click', function () { closeSheet($('#editSheet')); });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') ['#sheet', '#stickerSheet', '#editSheet'].forEach(function (s) { var el = $(s); if (el && !el.hidden) closeSheet(el); });
+      if (e.key === 'Escape') ['#sheet', '#stickerSheet', '#editSheet', '#cardSheet'].forEach(function (s) { var el = $(s); if (el && !el.hidden) closeSheet(el); });
     });
   }
 
@@ -1907,6 +2276,7 @@
     setEntryType('expense');
     $('#qDate').value = todayKey();
     renderAll();
+    syncQuickCardSelect();
     renderSamples();
     var hash = (location.hash || '').replace('#', '');
     if (['home', 'scan', 'fixed', 'report', 'settings'].indexOf(hash) !== -1) setTab(hash);
@@ -1918,6 +2288,12 @@
     }
     if (!state.expenses.length && !state.fixed.length) {
       setTimeout(function () { $('#homeEmpty').hidden = false; }, 400);
+    }
+    /* 등록 카드의 정기결제·고정비를 이번 달분 자동 기입 */
+    var autoCount = 0;
+    if (state.cards.length) {
+      autoCount = autoFillCards({ silent: true });
+      if (autoCount) setTimeout(function () { toast('💳 등록 카드 자동 기입 ' + autoCount + '건 완료'); }, 2500);
     }
   }
 
