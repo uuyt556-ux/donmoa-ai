@@ -648,7 +648,7 @@
       mk('d03', d(2), '스타벅스 강남2호점', 9000, 'cafe', { sticker: 'coffee' }),
       mk('d04', d(3), '카카오T 택시', 14200, 'transport'),
       mk('d05', d(4), '올리브영', 32800, 'shopping', { waste: 9800, sticker: 'reflect', items: [{ name: '핸드크림', qty: 2, price: 11500, amount: 23000, cat: 'shopping' }, { name: '한정판 립밤', qty: 1, price: 9800, amount: 9800, cat: 'shopping', wasteful: true, why: '필요 없이 눈에 띄어 산 화장품' }] }),
-      mk('d06', d(5), 'GS25 명지오션점', 8600, 'cafe', { waste: 1900 }),
+      mk('d06', d(5), 'GS25 명지오션점', 8600, 'cafe', { waste: 1900, items: [{ name: '삼각김밥', qty: 1, price: 3400, amount: 3400, cat: 'food' }, { name: '아이스 아메리카노', qty: 1, price: 2000, amount: 2000, cat: 'cafe' }, { name: '포카칩', qty: 1, price: 1900, amount: 1900, cat: 'cafe', wasteful: true, why: '장보기 목록에 없던 간식' }, { name: '초코우유', qty: 1, price: 1300, amount: 1300, cat: 'cafe' }] }),
       mk('d07', d(5), '쿠팡', 45900, 'shopping'),
       mk('d08', d(6), '김밥천국', 9500, 'food', { sticker: 'cook' }),
       mk('d09', d(6), '메가커피', 3500, 'cafe'),
@@ -658,9 +658,9 @@
       mk('d13', d(8), '쿠팡이츠 · 샐러드', 16900, 'food', { sticker: 'no-delivery' }),
       mk('d14', d(9), '지하철 교통카드 충전', 50000, 'transport'),
       mk('d15', d(9), '다이소', 8500, 'living'),
-      mk('d16', d(10), '네이버쇼핑 · 생활용품', 27400, 'shopping', { waste: 6900, sticker: 'no-shop' }),
+      mk('d16', d(10), '네이버쇼핑 · 생활용품', 27400, 'shopping', { waste: 6900, sticker: 'no-shop', items: [{ name: '주방 수납용품', qty: 1, price: 20500, amount: 20500, cat: 'living' }, { name: '미니 가습기', qty: 1, price: 6900, amount: 6900, cat: 'living', wasteful: true, why: '이미 가습기가 있는데 하나 더 삼' }] }),
       mk('d17', d(10), '투썸플레이스', 6300, 'cafe'),
-      mk('d18', d(11), '이마트24', 11200, 'cafe', { waste: 2400 })
+      mk('d18', d(11), '이마트24', 11200, 'cafe', { waste: 2400, items: [{ name: '샌드위치', qty: 1, price: 4800, amount: 4800, cat: 'food' }, { name: '바나나우유', qty: 1, price: 4000, amount: 4000, cat: 'cafe' }, { name: '과자 2봉', qty: 1, price: 2400, amount: 2400, cat: 'cafe', wasteful: true, why: '계산대 앞에서 충동구매' }] })
     ];
   }
   function demoFixed() {
